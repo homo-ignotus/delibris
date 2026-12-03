@@ -50,7 +50,9 @@ jobs:
         run: |
           git config user.name "delibris-bot"
           git config user.email "delibris-bot@users.noreply.github.com"
-          git add -A -- _reviews _poems _essays _travels assets/images/uploads sources inbox
+          for path in _reviews _poems _essays _travels assets/images/uploads sources inbox; do
+            if [ -e "$path" ]; then git add -A -- "$path"; fi
+          done
           if ! git diff --cached --quiet; then
             git commit -m "Add content from inbox"
             git pull --rebase origin main
