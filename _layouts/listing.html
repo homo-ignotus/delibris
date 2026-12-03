@@ -26,9 +26,7 @@ layout: paper
               </td>
               <td class="author-cell">{{ item.author | escape }}</td>
               <td>
-                <span class="stars" aria-label="{{ item.rating }} out of 5 stars">
-                {% assign score = item.rating | plus: 0 %}{% for n in (1..5) %}{% if n <= score %}<span aria-hidden="true">★</span>{% else %}<span class="unfilled-star" aria-hidden="true">☆</span>{% endif %}{% endfor %}
-                </span>
+                <span class="stars">{% include stars.html rating=item.rating %}</span>
               </td>
             </tr>
           {% endfor %}

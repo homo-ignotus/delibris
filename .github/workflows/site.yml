@@ -1,0 +1,83 @@
+name: Build and publish site
+
+# Runs whenever something is pushed to main (including files dropped in inbox/).
+# 1. Converts any PDFs + images in inbox/ into site pages and commits them.
+# 2. Builds the Jekyll site and publishes it to GitHub Pages.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      inbox_status: ${{ steps.inbox.outputs.status }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Convert anything in the inbox
+        id: inbox
+        run: |
+          set +e
+          python scripts/process_inbox.py 2>&1 | tee "$RUNNER_TEMP/inbox.log"
+          echo "status=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+          {
+            echo '### Inbox'
+            echo '```'
+            cat "$RUNNER_TEMP/inbox.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit converted pages
+        run: |
+          git config user.name "delibris-bot"
+          git config user.email "delibris-bot@users.noreply.github.com"
+          git add -A -- _reviews _poems _essays _travels assets/images/uploads sources inbox
+          if ! git diff --cached --quiet; then
+            git commit -m "Add content from inbox"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./
+          destination: ./_site
+
+      - uses: actions/upload-pages-artifact@v3
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Report inbox problems
+        if: needs.build.outputs.inbox_status != '0'
+        run: |
+          echo "::error::Some inbox files could not be converted. Open the build step 'Convert anything in the inbox' to see which and why. Everything else was published."
+          exit 1

@@ -47,3 +47,7 @@ defaults:
 exclude:
   - README.md
   - CONTENT_GUIDE.md
+  - inbox
+  - sources
+  - scripts
+  - requirements.txt
